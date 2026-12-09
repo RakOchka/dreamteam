@@ -1,0 +1,78 @@
+cd Desktop
+mkdir currency-hw
+cd currency-hw
+
+"requests==2.32.3" | Out-File -FilePath requirements.txt -Encoding utf8
+
+@'
+import requests
+
+
+def get_rates():
+    url = "https://www.cbr-xml-daily.ru/daily_json.js"
+    response = requests.get(url, timeout=10)
+    response.raise_for_status()
+    data = response.json()["Valute"]
+
+    rates = {}
+    for code in ("USD", "EUR", "CNY"):
+        valute = data[code]
+        rates[code] = round(valute["Value"] / valute["Nominal"], 2)
+    return rates
+
+
+def main():
+    fio = "Иванов Иван Иванович"
+    group = "БИН-23-1"
+
+    print(f"ФИО: {fio}")
+    print(f"Группа: {group}")
+    print("-" * 30)
+
+    rates = get_rates()
+    print(f"RUB/USD: {rates['USD']}")
+    print(f"RUB/EUR: {rates['EUR']}")
+    print(f"RUB/CNY: {rates['CNY']}")
+
+
+if __name__ == "__main__":
+    main()
+'@ | Out-File -FilePath app.py -Encoding utf8
+
+@'
+FROM python:3.11-slim
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+
+CMD ["python", "app.py"]
+'@ | Out-File -FilePath Dockerfile -Encoding utf8
+
+mkdir -p .gitverse\workflows
+
+@'
+name: Build and Run Docker Container
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  docker-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t currency-app .
+
+      - name: Run Docker container
+        run: docker run --rm currency-app
+'@ | Out-File -FilePath .gitverse\workflows\docker.yml -Encoding utf8
